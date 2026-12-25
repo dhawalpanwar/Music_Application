@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>GlassMusic</title>
+  <meta name="theme-color" content="#0f0f13" />
+  <style>
+    :root {
+      --glass-bg: rgba(255, 255, 255, 0.12);
+      --glass-border: rgba(255, 255, 255, 0.22);
+      --text-main: #ffffff;
+      --text-muted: rgba(255, 255, 255, 0.65);
+      --accent: #fa2d48;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0d0d12;
+      color: var(--text-main);
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Dynamic Apple Music Liquid Glass Background */
+    .bg-blur {
+      position: fixed;
+      inset: -40px;
+      background-size: cover;
+      background-position: center;
+      filter: blur(55px) saturate(160%) brightness(0.45);
+      transition: background-image 0.8s ease;
+      z-index: -1;
+    }
+
+    /* Glass Container Utility */
+    .glass {
+      background: var(--glass-bg);
+      backdrop-filter: blur(28px) saturate(180%);
+      -webkit-backdrop-filter: blur(28px) saturate(180%);
+      border: 1px solid var(--glass-border);
+    }
+
+    /* Header / Search */
+    header {
+      padding: 16px 16px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      z-index: 10;
+    }
+
+    .brand {
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .search-box {
+      display: flex;
+      gap: 8px;
+      border-radius: 14px;
+      padding: 8px 12px;
+    }
+
+    .search-box input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: #fff;
+      font-size: 15px;
+    }
+
+    .search-box input::placeholder { color: var(--text-muted); }
+
+    .search-box button {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 6px 12px;
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      gap: 8px;
+      padding: 0 16px 10px;
+    }
+
+    .tab-btn {
+      flex: 1;
+      padding: 8px;
+      border-radius: 12px;
+      border: 1px solid transparent;
+      background: rgba(255,255,255,0.06);
+      color: var(--text-muted);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      background: rgba(255,255,255,0.2);
+      color: #fff;
+      border-color: var(--glass-border);
+    }
+
+    /* Song List */
+    main {
+      flex: 1;
+      overflow-y: auto;
+      padding: 0 16px 120px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .song-card {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px;
+      border-radius: 16px;
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+
+    .song-card:active { transform: scale(0.98); }
+
+    .song-card img {
+      width: 52px;
+      height: 52px;
+      border-radius: 10px;
+      object-fit: cover;
+    }
+
+    .song-info { flex: 1; min-width: 0; }
+    .song-title {
+      font-size: 15px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .song-artist {
+      font-size: 13px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .icon-btn {
+      background: transparent;
+      border: none;
+      color: #fff;
+      font-size: 18px;
+      padding: 6px;
+      cursor: pointer;
+    }
+
+    .icon-btn.fav-active { color: var(--accent); }
+
+    /* Mini Player */
+    .mini-player {
+      position: fixed;
+      bottom: 14px;
+      left: 12px;
+      right: 12px;
+      border-radius: 20px;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      z-index: 20;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.45);
+    }
+
+    .mini-player img {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      object-fit: cover;
+    }
+
+    /* Fullscreen Liquid Glass Now Playing Modal */
+    .player-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: none;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 28px 24px 36px;
+      background: rgba(15, 15, 22, 0.45);
+      backdrop-filter: blur(45px) saturate(190%);
+      -webkit-backdrop-filter: blur(45px) saturate(190%);
+    }
+
+    .player-modal.open { display: flex; }
+
+    .modal-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .art-wrapper {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      flex: 1;
+      padding: 20px 0;
+    }
+
+    .art-wrapper img {
+      width: min(78vw, 310px);
+      height: min(78vw, 310px);
+      border-radius: 24px;
+      box-shadow: 0 24px 55px rgba(0,0,0,0.55);
+      object-fit: cover;
+    }
+
+    .progress-bar {
+      width: 100%;
+      accent-color: #fff;
+      margin: 12px 0 4px;
+    }
+
+    .time-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .controls {
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+      margin-top: 18px;
+    }
+
+    .controls button {
+      background: transparent;
+      border: none;
+      color: #fff;
+      font-size: 24px;
+      cursor: pointer;
+    }
+
+    .controls .play-main {
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.22);
+      border: 1px solid var(--glass-border);
+      font-size: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .controls button.active-mode { color: var(--accent); }
+    .empty-msg { text-align: center; color: var(--text-muted); margin-top: 40px; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <div class="bg-blur" id="bgBlur"></div>
+
+  <header>
+    <div class="brand">
+      <span>GlassMusic</span>
+      <span style="font-size:12px; color:var(--text-muted);" id="statusText">Online</span>
+    </div>
+    <div class="search-box glass">
+      <input type="text" id="searchInput" placeholder="Search songs, artists (e.g., Arijit Singh)..." />
+      <button onclick="searchSongs()">Search</button>
+    </div>
+  </header>
+
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('discover', this)">Discover</button>
+    <button class="tab-btn" onclick="switchTab('favs', this)">Favourites</button>
+    <button class="tab-btn" onclick="switchTab('playlist', this)">Playlist</button>
+  </div>
+
+  <main id="songList"></main>
+
+  <!-- Mini Player -->
+  <div class="mini-player glass" id="miniPlayer" onclick="openModal()" style="display:none;">
+    <img id="miniArt" src="" alt="art" />
+    <div class="song-info">
+      <div class="song-title" id="miniTitle">Song</div>
+      <div class="song-artist" id="miniArtist">Artist</div>
+    </div>
+    <button class="icon-btn" onclick="event.stopPropagation(); togglePlay();" id="miniPlayBtn">▶</button>
+    <button class="icon-btn" onclick="event.stopPropagation(); nextSong();">⏭</button>
+  </div>
+
+  <!-- Full Now Playing Modal -->
+  <div class="player-modal" id="playerModal">
+    <div class="modal-top">
+      <button class="icon-btn" onclick="closeModal()">⌄</button>
+      <span style="font-size:13px; color:var(--text-muted); font-weight:600;">NOW PLAYING</span>
+      <button class="icon-btn" onclick="toggleFavCurrent()" id="modalFavBtn">♡</button>
+    </div>
+
+    <div class="art-wrapper">
+      <img id="modalArt" src="" alt="album art" />
+    </div>
+
+    <div>
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <div class="song-info">
+          <div class="song-title" style="font-size:20px;" id="modalTitle">Title</div>
+          <div class="song-artist" style="font-size:15px;" id="modalArtist">Artist</div>
+        </div>
+        <button class="icon-btn" onclick="togglePlaylistCurrent()" id="modalPlBtn" title="Add to Playlist">＋</button>
+      </div>
+
+      <input type="range" id="seekBar" class="progress-bar" value="0" min="0" max="100" oninput="seekAudio(this.value)" />
+      <div class="time-row">
+        <span id="curTime">0:00</span>
+        <span id="durTime">0:00</span>
+      </div>
+
+      <div class="controls">
+        <button id="shuffleBtn" onclick="toggleShuffle()">⇄</button>
+        <button onclick="prevSong()">⏮</button>
+        <button class="play-main" id="playMainBtn" onclick="togglePlay()">▶</button>
+        <button onclick="nextSong()">⏭</button>
+        <button id="repeatBtn" onclick="toggleRepeat()">↻</button>
+      </div>
+    </div>
+  </div>
+
+  <audio id="audio"></audio>
+
+  <script>
+    const audio = document.getElementById('audio');
+    let currentTab = 'discover';
+    let songs = [];
+    let currentIndex = -1;
+    let currentTrack = null;
+    let isShuffle = false;
+    let isRepeat = false;
+
+    let favs = JSON.parse(localStorage.getItem('gm_favs') || '[]');
+    let playlist = JSON.parse(localStorage.getItem('gm_playlist') || '[]');
+
+    // Initial load
+    searchSongs('Arijit Singh');
+
+    document.getElementById('searchInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') searchSongs();
+    });
+
+    async function searchSongs(defaultQuery) {
+      const q = defaultQuery || document.getElementById('searchInput').value.trim();
+      if (!q) return;
+      document.getElementById('statusText').innerText = 'Searching...';
+      try {
+        const res = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(q)}&entity=song&limit=25`);
+        const data = await res.json();
+        songs = data.results
+          .filter(x => x.previewUrl)
+          .map(x => ({
+            id: String(x.trackId),
+            title: x.trackName,
+            artist: x.artistName,
+            art: x.artworkUrl100.replace('100x100', '600x600'),
+            url: x.previewUrl
+          }));
+        document.getElementById('statusText').innerText = 'Online';
+        if (currentTab === 'discover') renderList(songs);
+      } catch (err) {
+        document.getElementById('statusText').innerText = 'Error';
+      }
+    }
+
+    function getActiveList() {
+      if (currentTab === 'favs') return favs;
+      if (currentTab === 'playlist') return playlist;
+      return songs;
+    }
+
+    function switchTab(tab, btn) {
+      currentTab = tab;
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderList(getActiveList());
+    }
+
+    function renderList(list) {
+      const container = document.getElementById('songList');
+      if (!list.length) {
+        container.innerHTML = `<div class="empty-msg">No songs here yet.</div>`;
+        return;
+      }
+      container.innerHTML = list.map((s, idx) => {
+        const isFav = favs.some(f => f.id === s.id);
+        return `
+          <div class="song-card glass" onclick="playFromList(${idx})">
+            <img src="${s.art}" alt="art" />
+            <div class="song-info">
+              <div class="song-title">${s.title}</div>
+              <div class="song-artist">${s.artist}</div>
+            </div>
+            <button class="icon-btn ${isFav ? 'fav-active' : ''}" onclick="event.stopPropagation(); toggleFavById('${s.id}')">${isFav ? '♥' : '♡'}</button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function playFromList(index) {
+      const list = getActiveList();
+      if (!list[index]) return;
+      currentIndex = index;
+      currentTrack = list[index];
+      loadAndPlay(currentTrack);
+    }
+
+    function loadAndPlay(track) {
+      audio.src = track.url;
+      audio.play();
+      document.getElementById('bgBlur').style.backgroundImage = `url('${track.art}')`;
+      document.getElementById('miniPlayer').style.display = 'flex';
+      document.getElementById('miniArt').src = track.art;
+      document.getElementById('miniTitle').innerText = track.title;
+      document.getElementById('miniArtist').innerText = track.artist;
+
+      document.getElementById('modalArt').src = track.art;
+      document.getElementById('modalTitle').innerText = track.title;
+      document.getElementById('modalArtist').innerText = track.artist;
+      updateIcons();
+    }
+
+    function togglePlay() {
+      if (!currentTrack) return;
+      if (audio.paused) audio.play();
+      else audio.pause();
+      updateIcons();
+    }
+
+    function nextSong() {
+      const list = getActiveList();
+      if (!list.length) return;
+      if (isShuffle) currentIndex = Math.floor(Math.random() * list.length);
+      else currentIndex = (currentIndex + 1) % list.length;
+      currentTrack = list[currentIndex];
+      loadAndPlay(currentTrack);
+    }
+
+    function prevSong() {
+      const list = getActiveList();
+      if (!list.length) return;
+      currentIndex = (currentIndex - 1 + list.length) % list.length;
+      currentTrack = list[currentIndex];
+      loadAndPlay(currentTrack);
+    }
+
+    function toggleShuffle() {
+      isShuffle = !isShuffle;
+      document.getElementById('shuffleBtn').classList.toggle('active-mode', isShuffle);
+    }
+
+    function toggleRepeat() {
+      isRepeat = !isRepeat;
+      document.getElementById('repeatBtn').classList.toggle('active-mode', isRepeat);
+    }
+
+    function toggleFavById(id) {
+      const track = getActiveList().find(s => s.id === id) || songs.find(s => s.id === id);
+      if (!track) return;
+      const idx = favs.findIndex(f => f.id === id);
+      if (idx >= 0) favs.splice(idx, 1);
+      else favs.push(track);
+      localStorage.setItem('gm_favs', JSON.stringify(favs));
+      renderList(getActiveList());
+      updateIcons();
+    }
+
+    function toggleFavCurrent() {
+      if (currentTrack) toggleFavById(currentTrack.id);
+    }
+
+    function togglePlaylistCurrent() {
+      if (!currentTrack) return;
+      const idx = playlist.findIndex(p => p.id === currentTrack.id);
+      if (idx >= 0) playlist.splice(idx, 1);
+      else playlist.push(currentTrack);
+      localStorage.setItem('gm_playlist', JSON.stringify(playlist));
+      if (currentTab === 'playlist') renderList(playlist);
+      updateIcons();
+    }
+
+    function updateIcons() {
+      const playing = !audio.paused;
+      document.getElementById('miniPlayBtn').innerText = playing ? '⏸' : '▶';
+      document.getElementById('playMainBtn').innerText = playing ? '⏸' : '▶';
+      if (currentTrack) {
+        const isFav = favs.some(f => f.id === currentTrack.id);
+        const favBtn = document.getElementById('modalFavBtn');
+        favBtn.innerText = isFav ? '♥' : '♡';
+        favBtn.classList.toggle('fav-active', isFav);
+
+        const inPl = playlist.some(p => p.id === currentTrack.id);
+        document.getElementById('modalPlBtn').innerText = inPl ? '✓' : '＋';
+      }
+    }
+
+    audio.addEventListener('timeupdate', () => {
+      if (!audio.duration) return;
+      document.getElementById('seekBar').value = (audio.currentTime / audio.duration) * 100;
+      document.getElementById('curTime').innerText = formatTime(audio.currentTime);
+      document.getElementById('durTime').innerText = formatTime(audio.duration);
+    });
+
+    audio.addEventListener('ended', () => {
+      if (isRepeat) { audio.currentTime = 0; audio.play(); }
+      else nextSong();
+    });
+
+    function seekAudio(val) {
+      if (audio.duration) audio.currentTime = (val / 100) * audio.duration;
+    }
+
+    function formatTime(sec) {
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60).toString().padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    function openModal() { document.getElementById('playerModal').classList.add('open'); }
+    function closeModal() { document.getElementById('playerModal').classList.remove('open'); }
+  </script>
+</body>
+</html>
